@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.tmp
+# made by the app, or your own media
+social-autopilot/output/
+social-autopilot/clips/
+# secrets
+.env
+.env.*
+*token*
+*secret*
+.claude/

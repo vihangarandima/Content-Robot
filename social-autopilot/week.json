@@ -1,0 +1,177 @@
+{
+  "label": "Sample week",
+  "posts": [
+    {
+      "id": "mon-reel",
+      "type": "reel",
+      "date": "2026-12-28",
+      "time": "18:00",
+      "platforms": [
+        "facebook",
+        "instagram",
+        "tiktok"
+      ],
+      "status": "review",
+      "caption": "Posting every day gets easier when you make everything in one sitting. Save this for Sunday.",
+      "hashtags": "#contentplanning #smallbusiness #socialmediatips",
+      "scenes": [
+        {
+          "kind": "hook",
+          "seconds": 2.8,
+          "headline": "Stop making posts *every day*"
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "1",
+          "headline": "Pick one day",
+          "text": "Make the whole week in one sitting."
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "2",
+          "headline": "Film once",
+          "text": "Use the same video on every app."
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "3",
+          "headline": "Schedule it",
+          "text": "Then get on with your real work."
+        },
+        {
+          "kind": "cta",
+          "seconds": 2.8,
+          "headline": "*Save this* for Sunday"
+        }
+      ],
+      "error": "",
+      "file": "mon-reel.mp4"
+    },
+    {
+      "id": "tue-image",
+      "type": "image",
+      "date": "2026-12-29",
+      "time": "12:30",
+      "platforms": [
+        "facebook",
+        "instagram"
+      ],
+      "status": "review",
+      "caption": "What is one question your customers ask all the time? Your next post is the answer.",
+      "hashtags": "#contentideas #smallbusiness",
+      "scenes": [
+        {
+          "kind": "hook",
+          "headline": "Your customers' questions are your *next posts*"
+        }
+      ],
+      "error": "",
+      "file": "tue-image.jpg"
+    },
+    {
+      "id": "wed-reel",
+      "type": "reel",
+      "date": "2026-12-30",
+      "time": "18:00",
+      "platforms": [
+        "facebook",
+        "instagram",
+        "tiktok"
+      ],
+      "status": "review",
+      "caption": "Show the work behind what you sell. What should we show you next?",
+      "hashtags": "#behindthescenes #smallbusiness",
+      "scenes": [
+        {
+          "kind": "clip",
+          "seconds": 4,
+          "headline": "People love seeing *how it's made*",
+          "clip": "",
+          "prompt": "Vertical 9:16 video, 8 seconds. Close-up of a craftsperson's hands shaping a clay bowl on a spinning pottery wheel in a small workshop. Soft morning light from a window on the left, fine dust in the air, wet clay glistening. Slow push-in camera, shallow depth of field, natural colours. Sound: gentle hum of the wheel. No text, no logos, no music."
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "",
+          "headline": "Show the process",
+          "text": "Your hands, your tools, your workspace."
+        },
+        {
+          "kind": "cta",
+          "seconds": 2.8,
+          "headline": "What should we *show next?*"
+        }
+      ],
+      "error": "",
+      "file": "wed-reel.mp4"
+    },
+    {
+      "id": "thu-image",
+      "type": "image",
+      "date": "2026-12-31",
+      "time": "12:30",
+      "platforms": [
+        "facebook",
+        "instagram"
+      ],
+      "status": "review",
+      "caption": "One clear message per post. That's the whole trick.",
+      "hashtags": "#socialmediatips #marketingtips",
+      "scenes": [
+        {
+          "kind": "point",
+          "number": "1",
+          "headline": "One post, one message",
+          "text": "If you need the word \"also\", make a second post."
+        }
+      ],
+      "error": "",
+      "file": "thu-image.jpg"
+    },
+    {
+      "id": "fri-reel",
+      "type": "reel",
+      "date": "2027-01-01",
+      "time": "18:00",
+      "platforms": [
+        "facebook",
+        "instagram",
+        "tiktok"
+      ],
+      "status": "review",
+      "caption": "Start with the most interesting part. Which of these will you try first?",
+      "hashtags": "#reelstips #contentcreator",
+      "scenes": [
+        {
+          "kind": "hook",
+          "seconds": 2.8,
+          "headline": "Your first line *matters most*"
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "",
+          "headline": "Skip the hello",
+          "text": "Open with the useful part."
+        },
+        {
+          "kind": "point",
+          "seconds": 3,
+          "number": "",
+          "headline": "Put it on screen",
+          "text": "Some people watch with the sound off."
+        },
+        {
+          "kind": "cta",
+          "seconds": 2.8,
+          "headline": "Try it on your *next reel*"
+        }
+      ],
+      "error": "",
+      "file": "fri-reel.mp4"
+    }
+  ]
+}

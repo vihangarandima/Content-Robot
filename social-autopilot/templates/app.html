@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weekly posts</title><style>
+:root{color-scheme:light dark;--bg:#fff;--soft:#eef3f1;--ink:#10231f;--mute:#53665f;--line:#cbd7d2;--go:#0b5a4e;--goink:#fff;--bad:#a92a12}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1614;--soft:#18231f;--ink:#e8f0ed;--mute:#9db0a8;--line:#30403a;--go:#7fd6bf;--goink:#0b211c;--bad:#ff9c85}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Bahnschrift,"Nirmala UI","Segoe UI",sans-serif}
+header,main{max-width:1000px;margin:auto;padding:24px 20px}header{padding-bottom:0}
+h1{font-size:30px;margin:0;letter-spacing:-.01em}h2{font-size:20px;margin:0}.mute{color:var(--mute)}p{margin:4px 0}
+article{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;padding:32px 0;border-top:1px solid var(--line)}
+.show{width:240px;background:var(--soft);border-radius:6px;display:block}.wait{aspect-ratio:9/16;display:grid;place-items:center;text-align:center;padding:16px}
+label{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin-top:4px}textarea{resize:vertical;min-height:76px}
+input[type=color]{height:42px;padding:4px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+button,.file{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:9px 16px;cursor:pointer;display:inline-block;margin:0}
+button:hover,.file:hover{background:var(--soft)}button.go{background:var(--go);color:var(--goink);border-color:var(--go)}button:disabled{opacity:.5;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--go);outline-offset:2px}.file input{position:absolute;opacity:0;width:1px;height:1px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}details{margin-top:16px}summary{cursor:pointer}.gem{background:var(--soft);border-radius:6px;padding:14px 16px;margin-top:18px}
+.bad{color:var(--bad)}.ok{color:var(--go);font-weight:600}#msg{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px}#msg:empty{display:none}
+@media(max-width:680px){article{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><h1 id="title">Weekly posts</h1><p class="mute" id="sum"></p><details id="set"><summary>Page settings</summary><form id="sf"></form></details></header><main id="list"></main><div id="msg" role="status"></div>
+<script>
+const $=q=>document.querySelector(q);let D;
+function el(t,a={},...k){const e=document.createElement(t);for(const x in a)x.startsWith('on')?e[x]=a[x]:x in e&&x!=='list'?e[x]=a[x]:e.setAttribute(x,a[x]);e.append(...k.filter(x=>x!=null));return e}
+const field=(name,label,value,o={})=>el('label',{},label,el(o.area?'textarea':'input',{name,value:value||'',...(o.type?{type:o.type}:{})}));
+let mt;function say(t){$('#msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',5000)}
+async function send(u,body){const f=body instanceof FormData;try{const r=await fetch(u,{method:'POST',headers:f?{}:{'Content-Type':'application/json'},body:f?body:JSON.stringify(body||{})});
+  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Something went wrong.');return true}catch(e){say(e.message==='Failed to fetch'?'The app is not running. Open start.bat again.':e.message);return false}}
+const names={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok'};
+const state={draft:'Waiting to be made',making:'Being made now',review:'Ready for you to check',approved:'Approved',failed:'Could not be made'};
+function card(p){
+  const busy=p.status==='making'||p.status==='draft',a=el('article',{id:p.id}),v='?v='+Date.now();
+  const show=busy||!p.file?el('div',{className:'show wait mute'},busy?'Making this post. It can take a few minutes.':'Nothing to show yet'):p.type==='reel'?el('video',{className:'show',controls:true,preload:'metadata',src:'/output/'+p.file+v,poster:'/output/'+p.id+'.jpg'+v}):el('img',{className:'show',src:'/output/'+p.file+v,alt:p.scenes[0].headline.replaceAll('*','')});
+  const f=el('form'),day=new Date(p.date+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  f.append(el('h2',{},`${day}: ${p.type==='reel'?'reel':'image'}`),el('p',{className:'mute'},p.platforms.map(x=>names[x]).join(', ')),
+    el('p',{className:p.status==='approved'?'ok':p.status==='failed'?'bad':''},state[p.status]+(p.error?': '+p.error:'')),
+    field('caption','Caption',p.caption,{area:1}),field('hashtags','Hashtags',p.hashtags),el('div',{className:'row'},field('date','Date',p.date,{type:'date'}),field('time','Time',p.time,{type:'time'})));
+  p.scenes.forEach((s,i)=>{if(!s.prompt)return;const inp=el('input',{type:'file',accept:'video/*,image/*',onchange:async()=>{if(!inp.files[0])return;say('Adding your clip...');const d=new FormData;d.append('file',inp.files[0]);if(await send(`/api/post/${p.id}/clip/${i}`,d))load()}});inp.disabled=busy;
+    f.append(el('div',{className:'gem'},el('strong',{},s.clip?'Clip added':'This reel needs a clip from Gemini'),el('p',{},s.prompt),el('div',{className:'acts'},el('button',{type:'button',onclick:()=>navigator.clipboard.writeText(s.prompt).then(()=>say('Prompt copied'),()=>say('Could not copy. Select the text instead.'))},'Copy prompt'),el('label',{className:'file'},s.clip?'Replace clip':'Add clip',inp))))});
+  const w=el('details',{},el('summary',{},'Change the words on screen'),el('p',{className:'mute'},'Put *stars* around words to highlight them. Saving a change here makes the post again.'));
+  p.scenes.forEach((s,i)=>{w.append(field('h'+i,`Screen ${i+1} headline`,s.headline));if(s.text)w.append(field('t'+i,`Screen ${i+1} text`,s.text))});f.append(w);
+  const b=(t,fn,c,off)=>el('button',{type:'button',className:c||'',disabled:!!off,onclick:fn},t),act=x=>async()=>{if(x==='approve'&&!await save())return;if(await send(`/api/post/${p.id}/${x}`))load()};
+  const save=()=>{const g=n=>f.elements[n]?.value;return send('/api/post/'+p.id,{caption:g('caption'),hashtags:g('hashtags'),date:g('date'),time:g('time'),scenes:p.scenes.map((s,i)=>({headline:g('h'+i),...(s.text?{text:g('t'+i)}:{})}))})};
+  f.append(el('div',{className:'acts'},p.status==='approved'?b('Undo approval',act('unapprove')):b('Approve',act('approve'),'go',p.status!=='review'),b('Save changes',async()=>{if(await save()){say('Saved');load()}},'',busy),b(p.status==='failed'?'Try again':'Make again',act('remake'),'',busy)));
+  a.append(show,f);a.dataset.s=p.status;return a}
+function top_(){const n=s=>D.week.posts.filter(p=>p.status===s).length;$('#title').textContent=D.settings.page_name+': '+D.week.label;
+  $('#sum').textContent=`${n('approved')} of ${D.week.posts.length} approved. Automatic posting is not connected yet, so nothing goes online from here.`}
+function settings(){const s=D.settings,f=$('#sf');f.replaceChildren(el('div',{className:'row'},field('page_name','Page name',s.page_name),field('handle','Handle',s.handle),field('language','Language',s.language)),field('topic','What the page is about',s.topic),field('audience','Who it is for',s.audience),el('div',{className:'row'},...Object.entries({dark:'Dark',light:'Light',accent:'Accent',highlight:'Highlight'}).map(([k,l])=>field(k,l+' colour',s.colors[k],{type:'color'}))),el('div',{className:'acts'},el('button',{className:'go'},'Save settings')));
+  f.onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(f));o.colors={dark:o.dark,light:o.light,accent:o.accent,highlight:o.highlight};if(await send('/api/settings',o)){say('Saved. Use "Make again" on a post to apply a new name or colours.');load()}}}
+async function load(first){try{D=await(await fetch('/api/data')).json()}catch{return say('The app is not running. Open start.bat again.')}
+  top_();if(first)settings();
+  // only redraw posts whose status changed or were just acted on, so typing elsewhere is not lost
+  const L=$('#list');D.week.posts.forEach(p=>{const old=document.getElementById(p.id);if(!old)L.append(card(p));else if(old.dataset.s!==p.status)old.replaceWith(card(p))})}
+load(true);setInterval(()=>{if(D?.week.posts.some(p=>['making','draft'].includes(p.status)))load()},3000);
+</script></html>
