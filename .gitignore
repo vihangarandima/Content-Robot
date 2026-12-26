@@ -1,9 +1,11 @@
 __pycache__/
 *.pyc
 *.tmp
-# made by the app, or your own media
-social-autopilot/output/
-social-autopilot/clips/
+# client details stay on this computer; only the sample is shared
+social-autopilot/companies/*
+!social-autopilot/companies/sample/
+social-autopilot/companies/*/output/
+social-autopilot/companies/*/clips/
 # secrets
 .env
 .env.*

@@ -1,6 +1,8 @@
-"""Turns posts in week.json into finished reels (mp4) and images (jpg).
-   python maker.py            make every post that is not made yet
-   python maker.py mon-reel   remake one post
+"""Turns each company's week.json into finished reels (mp4) and images (jpg).
+   python maker.py                   make every post that is not made yet, for all companies
+   python maker.py sample            the same, for one company
+   python maker.py sample mon-reel   remake one post
+Each company has its own folder: companies/<name>/ with settings.json, week.json, clips, output.
 """
 import json, os, re, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
@@ -9,30 +11,42 @@ import imageio_ffmpeg
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
-CLIPS, OUT = ROOT / "clips", ROOT / "output"
+COMPANIES = ROOT / "companies"
 FPS, FF = 30, imageio_ffmpeg.get_ffmpeg_exe()
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEOS = {".mp4", ".mov", ".webm", ".m4v"}
 lock = threading.RLock()
 
 
-def load(name):
-    with lock:
-        return json.loads((ROOT / name).read_text(encoding="utf-8"))
+def folder(company):
+    d = COMPANIES / company
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", company) or not (d / "settings.json").is_file():
+        raise LookupError("That company was not found.")
+    return d
 
 
-def save(name, data):
+def companies():
+    return sorted(d.name for d in COMPANIES.iterdir() if (d / "settings.json").is_file()) if COMPANIES.is_dir() else []
+
+
+def load(company, name):
     with lock:
-        tmp = ROOT / (name + ".tmp")
+        return json.loads((folder(company) / name).read_text(encoding="utf-8"))
+
+
+def save(company, name, data):
+    with lock:
+        d = folder(company)
+        tmp = d / (name + ".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, ROOT / name)
+        os.replace(tmp, d / name)
 
 
-def patch(post_id, **changes):
+def patch(company, post_id, **changes):
     with lock:
-        week = load("week.json")
+        week = load(company, "week.json")
         next(p for p in week["posts"] if p["id"] == post_id).update(changes)
-        save("week.json", week)
+        save(company, "week.json", week)
 
 
 def run(args):
@@ -53,8 +67,9 @@ def browser(p):
         return p.chromium.launch(channel="msedge")  # Edge ships with Windows
 
 
-def make(post, settings):
+def make(company, post, settings):
     """Builds one post and returns the output file name."""
+    CLIPS, OUT = folder(company) / "clips", folder(company) / "output"
     OUT.mkdir(exist_ok=True)
     reel = post["type"] == "reel"
     w, h = 1080, 1920 if reel else 1350
@@ -120,21 +135,25 @@ def make(post, settings):
             return final.name
 
 
-def make_and_record(post_id):
-    post = next(p for p in load("week.json")["posts"] if p["id"] == post_id)
-    patch(post_id, status="making", error="")
+def make_and_record(company, post_id):
+    post = next(p for p in load(company, "week.json")["posts"] if p["id"] == post_id)
+    patch(company, post_id, status="making", error="")
     try:
-        patch(post_id, file=make(post, load("settings.json")), status="review")
+        patch(company, post_id, file=make(company, post, load(company, "settings.json")), status="review")
         return True
     except Exception as e:
-        patch(post_id, status="failed", error=str(e)[:600])
+        patch(company, post_id, status="failed", error=str(e)[:600])
         return False
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [p["id"] for p in load("week.json")["posts"] if p["status"] in ("draft", "failed", "making")]
+    if len(sys.argv) > 2:
+        wanted = [(sys.argv[1], i) for i in sys.argv[2:]]
+    else:
+        wanted = [(c, p["id"]) for c in (sys.argv[1:] or companies()) for p in load(c, "week.json")["posts"]
+                  if p["status"] in ("draft", "failed", "making")]
     with ThreadPoolExecutor(3) as pool:  # three at a time keeps the computer usable
-        good = list(pool.map(make_and_record, wanted))
-    for i, ok in zip(wanted, good):
-        print(i, "done" if ok else "FAILED")
+        good = list(pool.map(lambda w: make_and_record(*w), wanted))
+    for (c, i), ok in zip(wanted, good):
+        print(c, i, "done" if ok else "FAILED")
     sys.exit(0 if all(good) else 1)

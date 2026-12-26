@@ -7,6 +7,7 @@ h1{font-size:30px;margin:0;letter-spacing:-.01em}h2{font-size:20px;margin:0}.mut
 article{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;padding:32px 0;border-top:1px solid var(--line)}
 .show{width:240px;background:var(--soft);border-radius:6px;display:block}.wait{aspect-ratio:9/16;display:grid;place-items:center;text-align:center;padding:16px}
 label{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
+select{max-width:100%;min-width:220px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px}
 input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin-top:4px}textarea{resize:vertical;min-height:76px}
 input[type=color]{height:42px;padding:4px}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
 button,.file{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:9px 16px;cursor:pointer;display:inline-block;margin:0}
@@ -16,9 +17,9 @@ button:hover,.file:hover{background:var(--soft)}button.go{background:var(--go);c
 .bad{color:var(--bad)}.ok{color:var(--go);font-weight:600}#msg{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px}#msg:empty{display:none}
 @media(max-width:680px){article{grid-template-columns:minmax(0,1fr)}}
 </style>
-<header><h1 id="title">Weekly posts</h1><p class="mute" id="sum"></p><details id="set"><summary>Page settings</summary><form id="sf"></form></details></header><main id="list"></main><div id="msg" role="status"></div>
+<header><div class="acts" style="margin:0 0 20px"><label for="co" style="margin:0">Company</label><select id="co"></select><button id="addco" type="button">Add company</button><form id="newco" hidden><div class="acts" style="margin:0"><input id="coname" aria-label="Company name" placeholder="Company name" required style="width:240px;margin:0"><button class="go">Add</button></div></form></div><h1 id="title">Weekly posts</h1><p class="mute" id="sum"></p><details id="set"><summary>Page settings</summary><form id="sf"></form></details></header><main id="list"></main><div id="msg" role="status"></div>
 <script>
-const $=q=>document.querySelector(q);let D;
+const $=q=>document.querySelector(q);let D,C='',dirty=false;const api=x=>`/api/${C}/${x}`;
 function el(t,a={},...k){const e=document.createElement(t);for(const x in a)x.startsWith('on')?e[x]=a[x]:x in e&&x!=='list'?e[x]=a[x]:e.setAttribute(x,a[x]);e.append(...k.filter(x=>x!=null));return e}
 const field=(name,label,value,o={})=>el('label',{},label,el(o.area?'textarea':'input',{name,value:value||'',...(o.type?{type:o.type}:{})}));
 let mt;function say(t){$('#msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('#msg').textContent='',5000)}
@@ -28,26 +29,36 @@ const names={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok'};
 const state={draft:'Waiting to be made',making:'Being made now',review:'Ready for you to check',approved:'Approved',failed:'Could not be made'};
 function card(p){
   const busy=p.status==='making'||p.status==='draft',a=el('article',{id:p.id}),v='?v='+Date.now();
-  const show=busy||!p.file?el('div',{className:'show wait mute'},busy?'Making this post. It can take a few minutes.':'Nothing to show yet'):p.type==='reel'?el('video',{className:'show',controls:true,preload:'metadata',src:'/output/'+p.file+v,poster:'/output/'+p.id+'.jpg'+v}):el('img',{className:'show',src:'/output/'+p.file+v,alt:p.scenes[0].headline.replaceAll('*','')});
+  const show=busy||!p.file?el('div',{className:'show wait mute'},busy?'Making this post. It can take a few minutes.':'Nothing to show yet'):p.type==='reel'?el('video',{className:'show',controls:true,preload:'metadata',src:'/output/'+C+'/'+p.file+v,poster:'/output/'+C+'/'+p.id+'.jpg'+v}):el('img',{className:'show',src:'/output/'+C+'/'+p.file+v,alt:p.scenes[0].headline.replaceAll('*','')});
   const f=el('form'),day=new Date(p.date+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   f.append(el('h2',{},`${day}: ${p.type==='reel'?'reel':'image'}`),el('p',{className:'mute'},p.platforms.map(x=>names[x]).join(', ')),
     el('p',{className:p.status==='approved'?'ok':p.status==='failed'?'bad':''},state[p.status]+(p.error?': '+p.error:'')),
     field('caption','Caption',p.caption,{area:1}),field('hashtags','Hashtags',p.hashtags),el('div',{className:'row'},field('date','Date',p.date,{type:'date'}),field('time','Time',p.time,{type:'time'})));
-  p.scenes.forEach((s,i)=>{if(!s.prompt)return;const inp=el('input',{type:'file',accept:'video/*,image/*',onchange:async()=>{if(!inp.files[0])return;say('Adding your clip...');const d=new FormData;d.append('file',inp.files[0]);if(await send(`/api/post/${p.id}/clip/${i}`,d))load()}});inp.disabled=busy;
+  p.scenes.forEach((s,i)=>{if(!s.prompt)return;const inp=el('input',{type:'file',accept:'video/*,image/*',onchange:async()=>{if(!inp.files[0])return;say('Adding your clip...');const d=new FormData;d.append('file',inp.files[0]);if(await send(api(`post/${p.id}/clip/${i}`),d))load()}});inp.disabled=busy;
     f.append(el('div',{className:'gem'},el('strong',{},s.clip?'Clip added':'This reel needs a clip from Gemini'),el('p',{},s.prompt),el('div',{className:'acts'},el('button',{type:'button',onclick:()=>navigator.clipboard.writeText(s.prompt).then(()=>say('Prompt copied'),()=>say('Could not copy. Select the text instead.'))},'Copy prompt'),el('label',{className:'file'},s.clip?'Replace clip':'Add clip',inp))))});
   const w=el('details',{},el('summary',{},'Change the words on screen'),el('p',{className:'mute'},'Put *stars* around words to highlight them. Saving a change here makes the post again.'));
   p.scenes.forEach((s,i)=>{w.append(field('h'+i,`Screen ${i+1} headline`,s.headline));if(s.text)w.append(field('t'+i,`Screen ${i+1} text`,s.text))});f.append(w);
-  const b=(t,fn,c,off)=>el('button',{type:'button',className:c||'',disabled:!!off,onclick:fn},t),act=x=>async()=>{if(x==='approve'&&!await save())return;if(await send(`/api/post/${p.id}/${x}`))load()};
-  const save=()=>{const g=n=>f.elements[n]?.value;return send('/api/post/'+p.id,{caption:g('caption'),hashtags:g('hashtags'),date:g('date'),time:g('time'),scenes:p.scenes.map((s,i)=>({headline:g('h'+i),...(s.text?{text:g('t'+i)}:{})}))})};
-  f.append(el('div',{className:'acts'},p.status==='approved'?b('Undo approval',act('unapprove')):b('Approve',act('approve'),'go',p.status!=='review'),b('Save changes',async()=>{if(await save()){say('Saved');load()}},'',busy),b(p.status==='failed'?'Try again':'Make again',act('remake'),'',busy)));
+  const b=(t,fn,c,off)=>el('button',{type:'button',className:c||'',disabled:!!off,onclick:fn},t),act=x=>async()=>{if(x==='approve'&&!await save())return;if(await send(api(`post/${p.id}/${x}`)))load()};
+  const save=()=>{const g=n=>f.elements[n]?.value;return send(api('post/'+p.id),{caption:g('caption'),hashtags:g('hashtags'),date:g('date'),time:g('time'),scenes:p.scenes.map((s,i)=>({headline:g('h'+i),...(s.text?{text:g('t'+i)}:{})}))})};
+  f.append(el('div',{className:'acts'},p.status==='approved'?b('Undo approval',act('unapprove')):b('Approve',act('approve'),'go',p.status!=='review'),b('Save changes',async()=>{if(await save()){dirty=false;say('Saved');load()}},'',busy),b(p.status==='failed'?'Try again':'Make again',act('remake'),'',busy)));
   a.append(show,f);a.dataset.s=p.status;return a}
 function top_(){const n=s=>D.week.posts.filter(p=>p.status===s).length;$('#title').textContent=D.settings.page_name+': '+D.week.label;
   $('#sum').textContent=`${n('approved')} of ${D.week.posts.length} approved. Automatic posting is not connected yet, so nothing goes online from here.`}
 function settings(){const s=D.settings,f=$('#sf');f.replaceChildren(el('div',{className:'row'},field('page_name','Page name',s.page_name),field('handle','Handle',s.handle),field('language','Language',s.language)),field('topic','What the page is about',s.topic),field('audience','Who it is for',s.audience),el('div',{className:'row'},...Object.entries({dark:'Dark',light:'Light',accent:'Accent',highlight:'Highlight'}).map(([k,l])=>field(k,l+' colour',s.colors[k],{type:'color'}))),el('div',{className:'acts'},el('button',{className:'go'},'Save settings')));
-  f.onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(f));o.colors={dark:o.dark,light:o.light,accent:o.accent,highlight:o.highlight};if(await send('/api/settings',o)){say('Saved. Use "Make again" on a post to apply a new name or colours.');load()}}}
-async function load(first){try{D=await(await fetch('/api/data')).json()}catch{return say('The app is not running. Open start.bat again.')}
-  top_();if(first)settings();
+  f.onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(f));o.colors={dark:o.dark,light:o.light,accent:o.accent,highlight:o.highlight};if(await send(api('settings'),o)){say('Saved. Use "Make again" on a post to apply a new name or colours.');dirty=false;load();list()}}}
+async function load(first){const at=C;if(!at)return;let d;try{d=await(await fetch(api('data'))).json()}catch{return say('The app is not running. Open start.bat again.')}
+  if(at!==C)return;D=d;  // the company was switched while loading
+  top_();if(first)settings();else list();
   // only redraw posts whose status changed or were just acted on, so typing elsewhere is not lost
-  const L=$('#list');D.week.posts.forEach(p=>{const old=document.getElementById(p.id);if(!old)L.append(card(p));else if(old.dataset.s!==p.status)old.replaceWith(card(p))})}
-load(true);setInterval(()=>{if(D?.week.posts.some(p=>['making','draft'].includes(p.status)))load()},3000);
+  const L=$('#list');if(first)L.replaceChildren();if(first&&!D.week.posts.length)L.append(el('p',{className:'mute'},'No posts yet. Fill in the page settings above, then ask Claude to write this company\'s first week.'));D.week.posts.forEach(p=>{const old=document.getElementById(p.id);if(!old)L.append(card(p));else if(old.dataset.s!==p.status)old.replaceWith(card(p))})}
+async function list(){let a;try{a=await(await fetch('/api/companies')).json()}catch{return say('The app is not running. Open start.bat again.')}
+  if(!a.some(c=>c.id===C))C=a.some(c=>'#'+c.id===location.hash)?location.hash.slice(1):a[0]?.id||'';
+  $('#co').replaceChildren(...a.map(c=>el('option',{value:c.id},c.name+(c.failed?` (${c.failed} failed)`:c.review?` (${c.review} to check)`:''))));$('#co').value=C}
+async function go(id){C=id;dirty=false;location.hash=id;await list();$('#set').open=false;await load(true);if(D&&!D.week.posts.length)$('#set').open=true}
+document.addEventListener('input',e=>{if(e.target.form&&e.target.id!=='coname')dirty=true});
+$('#co').onchange=e=>{if(dirty&&!confirm('You have changes that are not saved. Switch company anyway?')){e.target.value=C;return}go(e.target.value)};
+$('#addco').onclick=async()=>{if(dirty&&!confirm('You have changes that are not saved. Continue anyway?'))return;$('#newco').hidden=!$('#newco').hidden;if(!$('#newco').hidden)$('#coname').focus()};
+$('#newco').onsubmit=async e=>{e.preventDefault();const name=$('#coname').value;
+  const r=await fetch('/api/companies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})}),j=await r.json();if(!r.ok)return say(j.error);$('#newco').reset();$('#newco').hidden=true;go(j.id)};
+list().then(()=>C&&go(C));setInterval(()=>{if(D?.week.posts.some(p=>['making','draft'].includes(p.status)))load()},3000);
 </script></html>
