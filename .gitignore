@@ -6,7 +6,12 @@ social-autopilot/companies/*
 !social-autopilot/companies/sample/
 social-autopilot/companies/*/output/
 social-autopilot/companies/*/clips/
+social-autopilot/companies/*/customers/
+social-autopilot/companies/*/customers.json
+social-autopilot/companies/*/history/
 # secrets
+*.key
+*.lock
 .env
 .env.*
 *token*

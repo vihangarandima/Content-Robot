@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{width:1080px;overflow:hidden;font-family:Bahnschrift,"Nirmala UI","Segoe UI","Segoe UI Emoji",sans-serif}
+#s{position:relative;width:1080px;overflow:hidden}#p{position:absolute;left:0;width:1080px;object-fit:cover;object-position:50% 35%}
+#w{position:absolute;left:70px;max-width:940px;padding:.16em .3em .22em;font-weight:700;line-height:1.08;letter-spacing:-.02em;overflow-wrap:anywhere}
+#h{position:absolute;left:70px;display:flex;align-items:center;gap:16px;padding:16px 24px;font-size:38px;font-weight:600}#h svg{width:50px;height:50px}#h:empty{display:none}
+</style><div id="s"><img id="p" alt=""><div id="w"></div><div id="h"></div></div><script>
+const lum=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+const contrast=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+async function build(d){const $=i=>document.getElementById(i),c=d.colors,p=$('p'),w=$('w'),h=$('h'),H=d.height,story=H>1400;
+  $('s').style.height=H+'px';$('s').style.background=c.dark;p.src=d.photo;await p.decode();
+  const frame=1080/H,pic=p.naturalWidth/p.naturalHeight,cover=Math.min(frame/pic,pic/frame)>=.85;  // never cut much off a customer's photo
+  const ph=cover?H:Math.min(H,Math.round(1080/pic)),pw=cover?1080:Math.min(1080,Math.round(ph*pic)),top=Math.round((H-ph)/2);
+  Object.assign(p.style,{top:top+'px',height:ph+'px',width:pw+'px',left:(1080-pw)/2+'px'});
+  w.textContent=d.words;w.style.background=c.accent;w.style.color=contrast(c.accent,c.light)>=4?c.light:c.dark;
+  let size=112;const set=()=>w.style.fontSize=size+'px';w.style.whiteSpace='nowrap';set();while(size>64&&w.scrollWidth>w.clientWidth){size-=4;set()}  // one line keeps it off faces
+  if(w.scrollWidth>w.clientWidth){w.style.whiteSpace='normal';size=80;set();while(size>44&&w.offsetHeight>size*2.9){size-=4;set()}}
+  const safe=story?250:70,low=H-(story?330:70);  // the apps cover the top and bottom of a story
+  w.style.top=Math.max(safe,top-Math.round(w.offsetHeight*.6))+'px';if(!d.words.trim())w.style.display='none';
+  if(d.handle||d.logo){h.innerHTML=d.logo||'';const s=document.createElement('span');s.textContent=d.handle;h.append(s);h.style.background=c.dark;h.style.color=c.light}
+  h.style.top=Math.min(low,top+ph+30)-(top+ph+30>low?h.offsetHeight:0)+'px'}
+</script>

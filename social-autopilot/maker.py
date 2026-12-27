@@ -4,7 +4,7 @@
    python maker.py sample mon-reel   remake one post
 Each company has its own folder: companies/<name>/ with settings.json, week.json, clips, output.
 """
-import json, os, re, subprocess, sys, tempfile, threading
+import json, os, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import imageio_ffmpeg
@@ -31,7 +31,15 @@ def companies():
 
 def load(company, name):
     with lock:
-        return json.loads((folder(company) / name).read_text(encoding="utf-8"))
+        path = folder(company) / name
+        if name == "customers.json" and not path.is_file():
+            return {"seen": [], "posts": []}
+        return json.loads(path.read_text(encoding="utf-8"))
+
+
+def posts(company):
+    """The weekly plan and the happy customer photos together."""
+    return load(company, "week.json")["posts"] + load(company, "customers.json")["posts"]
 
 
 def save(company, name, data):
@@ -44,9 +52,10 @@ def save(company, name, data):
 
 def patch(company, post_id, **changes):
     with lock:
-        week = load(company, "week.json")
+        name = "customers.json" if post_id.startswith("happy-") else "week.json"
+        week = load(company, name)
         next(p for p in week["posts"] if p["id"] == post_id).update(changes)
-        save(company, "week.json", week)
+        save(company, name, week)
 
 
 def run(args):
@@ -67,10 +76,27 @@ def browser(p):
         return p.chromium.launch(channel="msedge")  # Edge ships with Windows
 
 
+def make_photo(company, post, settings, out):
+    """Puts the words and the logo on a customer's photo."""
+    h, logo = 1920 if post["type"] == "story" else 1350, folder(company) / "logo.svg"
+    with sync_playwright() as p:
+        b = browser(p)
+        page = b.new_page(viewport={"width": 1080, "height": h})
+        page.goto((ROOT / "templates" / "photo.html").as_uri())
+        page.evaluate("d=>build(d)", {"photo": (folder(company) / "customers" / post["photo"]).as_uri(), "words": post["scenes"][0]["headline"].replace("*", ""),
+                                      "colors": settings["colors"], "handle": settings["handle"], "height": h, "logo": logo.read_text(encoding="utf-8") if logo.is_file() else ""})
+        file = out / f"{post['id']}.jpg"
+        page.screenshot(path=str(file), type="jpeg", quality=93)
+        b.close()
+    return file.name
+
+
 def make(company, post, settings):
     """Builds one post and returns the output file name."""
     CLIPS, OUT = folder(company) / "clips", folder(company) / "output"
     OUT.mkdir(exist_ok=True)
+    if post.get("photo"):
+        return make_photo(company, post, settings, OUT)
     reel = post["type"] == "reel"
     w, h = 1080, 1920 if reel else 1350
     with tempfile.TemporaryDirectory() as tmp:
@@ -79,7 +105,11 @@ def make(company, post, settings):
             s = dict(s)
             sec = s["seconds"] = float(s.get("seconds") or 3)
             src = CLIPS / Path(s["clip"]).name if s.get("clip") else None
-            if src and src.exists():
+            if s["kind"] == "show":
+                if not src or not src.exists():
+                    raise RuntimeError(f"The picture {s.get('clip')} is missing from the clips folder.")
+                s["shot"] = src.as_uri()
+            elif src and src.exists():
                 if src.suffix.lower() in IMAGES:
                     s["frames"] = [src.as_uri()]
                 else:
@@ -91,15 +121,19 @@ def make(company, post, settings):
                         raise RuntimeError(f"No pictures could be read from {src.name}")
                     if reel and has_audio(src):
                         sounds.append((src, start, sec))
+            if s["kind"] == "clip" and not s.get("frames"):
+                s["kind"] = "hook"  # text only until the clip is added
             scenes.append(s)
             start += sec
-        look = sum(map(ord, post["id"])) % 4
+        look = post.get("look", sum(map(ord, post["id"])) % 4)
+        logo = folder(company) / "logo.svg"
         with sync_playwright() as p:
             b = browser(p)
             page = b.new_page(viewport={"width": w, "height": h})
             page.goto((ROOT / "templates" / "scene.html").as_uri())
-            total = page.evaluate("d=>build(d)", {"scenes": scenes, "colors": settings["colors"], "handle": settings["handle"], "height": h, "type": post["type"], "look": look})
-            page.evaluate("()=>document.fonts.ready.then(()=>1)")
+            total = page.evaluate("d=>build(d)", {"scenes": scenes, "colors": settings["colors"], "handle": settings["handle"], "height": h, "type": post["type"], "look": look,
+                                                          "logo": logo.read_text(encoding="utf-8") if logo.is_file() else ""})
+            page.evaluate("()=>Promise.all([document.fonts.ready,...[...document.querySelectorAll('.phone')].map(i=>i.decode())]).then(()=>1)")
             cover = OUT / f"{post['id']}.jpg"
             page.evaluate("t=>seek(t)", min(2.2, scenes[0]["seconds"] - 0.1))
             page.screenshot(path=str(cover), type="jpeg", quality=93)
@@ -115,7 +149,7 @@ def make(company, post, settings):
                 mix += f"[{n+2}:a]atrim=0:{sec},aresample=48000,afade=t=out:st={max(0, sec-.4)}:d=0.4,adelay={int(at*1000)}:all=1[a{n}];"
             mix += "[1:a]" + "".join(f"[a{n}]" for n in range(len(sounds))) + f"amix=inputs={len(sounds)+1}:duration=first:normalize=0[a]"
             cmd += ["-filter_complex", mix + ";[0:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]", "-map", "[v]", "-map", "[a]",
-                    "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                    "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-g", "60", "-bf", "0", "-use_editlist", "0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                     "-c:a", "aac", "-b:a", "160k", "-t", str(total), "-movflags", "+faststart", str(part)]
             with open(tmp / "log.txt", "w+") as log:
                 enc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=log)
@@ -136,10 +170,10 @@ def make(company, post, settings):
 
 
 def make_and_record(company, post_id):
-    post = next(p for p in load(company, "week.json")["posts"] if p["id"] == post_id)
+    post = next(p for p in posts(company) if p["id"] == post_id)
     patch(company, post_id, status="making", error="")
     try:
-        patch(company, post_id, file=make(company, post, load(company, "settings.json")), status="review")
+        patch(company, post_id, file=make(company, post, load(company, "settings.json")), status="review", made=int(time.time()))
         return True
     except Exception as e:
         patch(company, post_id, status="failed", error=str(e)[:600])
@@ -150,7 +184,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 2:
         wanted = [(sys.argv[1], i) for i in sys.argv[2:]]
     else:
-        wanted = [(c, p["id"]) for c in (sys.argv[1:] or companies()) for p in load(c, "week.json")["posts"]
+        wanted = [(c, p["id"]) for c in (sys.argv[1:] or companies()) for p in posts(c)
                   if p["status"] in ("draft", "failed", "making")]
     with ThreadPoolExecutor(3) as pool:  # three at a time keeps the computer usable
         good = list(pool.map(lambda w: make_and_record(*w), wanted))
